@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>文字暫存工具</title>
+<style>
+  :root {
+    --bg:         #f5f2ec;
+    --surface:    #ffffff;
+    --surface-2:  #faf7f1;
+    --border:     #e7e2d8;
+    --border-2:   #d8d2c5;
+    --text:       #2a2823;
+    --text-2:     #7d7770;
+    --text-3:     #b2ada3;
+    --accent:     #6b8597;   /* 霧藍 */
+    --accent-soft:#e6ecf0;
+    --action:     #c08364;   /* 陶土橘 */
+    --action-2:   #a86d4f;
+    --sage:       #8da690;   /* 鼠尾草綠 */
+    --sage-soft:  #eaf0eb;
+    --danger:     #c47878;
+    --danger-soft:#f5e1de;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "微軟正黑體", "Helvetica Neue", sans-serif;
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    font-size: 13px;
+    color: var(--text);
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ====== Header ====== */
+  .header {
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 14px 0;
+    flex: 0 0 auto;
+  }
+  .title-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .title-bar h1 {
+    margin: 0;
+    font-size: 11px;
+    color: var(--text-2);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .title-bar .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  /* Toggle */
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--text-2);
+    user-select: none;
+  }
+  .toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .toggle-track {
+    width: 26px;
+    height: 14px;
+    background: var(--border-2);
+    border-radius: 8px;
+    position: relative;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  .toggle-track::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 10px;
+    height: 10px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.2s;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+  }
+  .toggle input:checked ~ .toggle-track { background: var(--action); }
+  .toggle input:checked ~ .toggle-track::after { transform: translateX(12px); }
+  .toggle:hover .toggle-label { color: var(--text); }
+
+  .icon-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 4px;
+    font-size: 14px;
+    color: var(--text-2);
+    opacity: 0.65;
+  }
+  .icon-btn:hover { opacity: 1; background: rgba(0,0,0,0.04); }
+  .icon-btn.active { opacity: 1; color: var(--sage); }
+  .icon-btn.warning { opacity: 1; color: var(--action); }
+
+  /* 同步狀態燈號 */
+  .sync-light {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .sync-light::before {
+    content: '';
+    display: block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #c0c4cc;
+    transition: background 0.2s, box-shadow 0.2s;
+  }
+  .sync-light.ok::before {
+    background: #67c23a;
+    box-shadow: 0 0 6px rgba(103,194,58,0.55);
+  }
+  .sync-light.pending::before {
+    background: #e6a23c;
+    box-shadow: 0 0 5px rgba(230,162,60,0.55);
+    animation: syncpulse 1s infinite;
+  }
+  .sync-light.need-auth::before {
+    background: #e6a23c;
+    box-shadow: 0 0 5px rgba(230,162,60,0.55);
+  }
+  .sync-light.error::before {
+    background: #f56c6c;
+    box-shadow: 0 0 6px rgba(245,108,108,0.55);
+    animation: syncpulse 1.5s infinite;
+  }
+  .sync-light.unbound::before {
+    background: #c0c4cc;
+    box-shadow: none;
+  }
+  @keyframes syncpulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .bind-status {
+    margin: 0 0 8px;
+    padding: 6px 10px;
+    font-size: 11px;
+    border-radius: 5px;
+    background: var(--sage-soft);
+    color: #5d7563;
+    border: 1px solid #c8d8cc;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: default;
+  }
+  .bind-status.warning {
+    background: #faf0e0;
+    color: #8a5a30;
+    border-color: #e8d0a8;
+    cursor: pointer;
+  }
+  .bind-status .name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bind-status .unbind {
+    background: transparent;
+    border: none;
+    color: inherit;
+    opacity: 0.6;
+    cursor: pointer;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  .bind-status .unbind:hover { opacity: 1; }
+
+  /* ====== Tabs (underline style) ====== */
+  .tabs {
+    display: flex;
+    gap: 18px;
+    overflow-x: auto;
+    white-space: nowrap;
+    align-items: flex-end;
+    scrollbar-width: thin;
+    margin-bottom: -1px;
+  }
+  .tabs::-webkit-scrollbar { height: 3px; }
+  .tabs::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 2px; }
+
+  .tab {
+    padding: 6px 2px 10px;
+    cursor: pointer;
+    background: transparent;
+    font-size: 13px;
+    color: var(--text-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    user-select: none;
+    flex-shrink: 0;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    color: var(--accent);
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+  }
+  .tab .x {
+    display: none;
+    font-weight: bold;
+    font-size: 13px;
+    line-height: 1;
+    color: var(--text-3);
+    padding: 0 2px;
+  }
+  .tab.active .x { display: inline-block; }
+  .tab .x:hover { color: var(--danger); }
+
+  .tab-add {
+    padding: 6px 2px 10px;
+    cursor: pointer;
+    color: var(--sage);
+    background: transparent;
+    border: none;
+    font-size: 16px;
+    flex-shrink: 0;
+    opacity: 0.75;
+    line-height: 1;
+  }
+  .tab-add:hover { opacity: 1; }
+
+  /* ====== Search bar ====== */
+  .search-bar {
+    padding: 10px 14px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+  .search-input {
+    flex: 1;
+    padding: 7px 10px 7px 30px;
+    font-size: 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    background: #fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="%23b2ada3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>') 9px center no-repeat;
+  }
+  .search-input::placeholder { color: var(--text-3); }
+  .search-input:focus { outline: none; border-color: var(--accent); }
+
+  .add-btn {
+    padding: 7px 12px;
+    font-size: 12px;
+    border: 1px solid var(--sage);
+    background: #fff;
+    color: var(--sage);
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+    flex-shrink: 0;
+    letter-spacing: 0.02em;
+    transition: all 0.15s;
+  }
+  .add-btn:hover { background: var(--sage); color: #fff; }
+  .collapse-btn {
+    padding: 7px 9px;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text-2);
+    border-radius: 6px;
+    cursor: pointer;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+  .collapse-btn:hover { background: var(--surface-2); color: var(--text); border-color: var(--border-2); }
+
+  /* ====== Grid ====== */
+  .grid {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 12px 14px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .grid::-webkit-scrollbar { width: 5px; }
+  .grid::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 3px; }
+
+  /* ====== Card ====== */
+  .box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: visible;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    position: relative;
+  }
+  .box:hover { border-color: var(--border-2); }
+  .box.expanded {
+    border-color: var(--accent);
+    box-shadow: 0 2px 10px rgba(107,133,151,0.08);
+  }
+  .box.dragging { opacity: 0.4; }
+
+  .box.drop-above::before,
+  .box.drop-below::after {
+    content: '';
+    position: absolute;
+    left: 4px; right: 4px;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 1px;
+    z-index: 10;
+  }
+  .box.drop-above::before { top: -5px; }
+  .box.drop-below::after  { bottom: -5px; }
+
+  .drag-handle {
+    flex-shrink: 0;
+    color: var(--text-3);
+    cursor: grab;
+    font-size: 13px;
+    user-select: none;
+    padding: 0 2px;
+    line-height: 1;
+    letter-spacing: -2px;
+    opacity: 0.5;
+  }
+  .drag-handle:hover { color: var(--text-2); opacity: 1; }
+  .drag-handle:active { cursor: grabbing; }
+
+  /* card head */
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    user-select: none;
+    border-radius: 8px;
+  }
+  .card-head:hover { background: var(--surface-2); }
+  .box.expanded .card-head:hover { background: transparent; }
+
+  .label {
+    flex-shrink: 0;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-2);
+    background: var(--bg);
+    border-radius: 3px;
+    padding: 2px 6px;
+    min-width: 22px;
+    text-align: center;
+    letter-spacing: 0.08em;
+  }
+  .box.expanded .label {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .head-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .title-display {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+  }
+  .title-display.empty { color: var(--text-3); font-weight: 400; }
+  .preview {
+    display: none;
+  }
+
+  .insert-btn {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    font-size: 12px;
+    background: var(--action);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .insert-btn:hover { background: var(--action-2); }
+  .insert-btn.with-send { padding: 6px 12px 6px 14px; }
+  .insert-btn .send-mark { margin-left: 4px; opacity: 0.85; font-size: 11px; }
+  .box.variants .insert-btn { display: none; }
+  .box.variants .body-foot > .count { display: none; }
+
+  /* ====== 數字系列 (Variants) ====== */
+  .variants-row {
+    padding: 0 10px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  /* 數字按鈕：統一邏輯
+     - 預設未選取：透明背景 + 灰色邊框 (跟底色融合)
+     - 已選取 (.active)：橘色填滿
+     - 空變體 (.empty)：斜體淺灰，提示「沒內容」
+     - 不管收合/展開都用同一套樣式，避免混淆
+  */
+  .variants-num {
+    min-width: 30px;
+    padding: 5px 6px;
+    font-size: 12px;
+    border: 1px solid var(--border-2);
+    background: transparent;
+    color: var(--text-2);
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: 400;
+    transition: background 0.15s, transform 0.05s, border-color 0.15s, color 0.15s;
+    font-variant-numeric: tabular-nums;
+  }
+  .variants-num:hover {
+    background: var(--bg);
+    border-color: var(--text-3);
+    color: var(--text);
+  }
+  .variants-num:active { transform: scale(0.95); }
+  .variants-num.empty {
+    color: var(--text-3);
+    font-style: italic;
+    border-style: dashed;
+  }
+  /* active 高亮：永遠橘色 (覆蓋預設與 empty) */
+  .variants-num.active {
+    background: var(--action);
+    color: #fff;
+    border: 1px solid var(--action);
+    font-weight: 500;
+    font-style: normal;
+  }
+  .variants-num.active:hover {
+    background: var(--action-2);
+    border-color: var(--action-2);
+    color: #fff;
+  }
+  .variants-num.with-send::after { content: ' ↵'; font-size: 10px; opacity: 0.8; }
+
+  .variants-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    background: var(--bg);
+    border-radius: 5px;
+    border: 1px solid var(--border);
+  }
+  .variants-controls label {
+    font-size: 12px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .variants-count-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .variants-count-input {
+    width: 46px;
+    padding: 3px 5px;
+    font-size: 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    background: #fff;
+    text-align: center;
+  }
+  .variants-count-input:focus { outline: none; border-color: var(--accent); }
+  .variants-hint {
+    font-size: 11px;
+    color: var(--text-3);
+    margin: -4px 0 6px;
+    padding: 0 2px;
+    letter-spacing: 0.01em;
+  }
+
+  /* 變體編輯區：單一 textarea (顯示目前 active 的變體) */
+  .variant-editor-label {
+    font-size: 11px;
+    color: var(--text-2);
+    margin-bottom: 4px;
+    padding: 0 2px;
+  }
+  .variant-editor-label strong {
+    color: var(--action);
+    font-weight: 600;
+  }
+
+  /* 「插入」按鈕（在 body-foot 內，僅變體模式顯示） */
+  .btns .variant-insert {
+    background: var(--action);
+    color: #fff;
+    border-color: var(--action);
+    font-weight: 500;
+    padding: 5px 12px;
+  }
+  .btns .variant-insert:hover {
+    background: var(--action-2);
+    border-color: var(--action-2);
+    color: #fff;
+  }
+  .btns .variant-insert.with-send::after {
+    content: ' ↵';
+    font-size: 10px;
+    opacity: 0.8;
+  }
+
+  .chevron {
+    flex-shrink: 0;
+    color: var(--text-3);
+    font-size: 10px;
+    transition: transform 0.2s;
+  }
+  .box.expanded .chevron {
+    transform: rotate(180deg);
+    color: var(--accent);
+  }
+
+  /* 編輯模式開關 (僅變體框使用，取代 chevron) */
+  .edit-toggle {
+    display: none;
+    flex-shrink: 0;
+    padding: 4px 10px;
+    font-size: 11px;
+    background: transparent;
+    color: var(--text-2);
+    border: 1px solid var(--border-2);
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.15s;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .edit-toggle:hover {
+    background: var(--bg);
+    border-color: var(--text-3);
+    color: var(--text);
+  }
+  /* 變體框：顯示編輯開關，隱藏 chevron */
+  .box.variants .edit-toggle { display: inline-block; }
+  .box.variants .chevron { display: none; }
+  /* 編輯模式開啟 (= .expanded)：橘色填滿 */
+  .box.variants.expanded .edit-toggle {
+    background: var(--action);
+    color: #fff;
+    border-color: var(--action);
+  }
+  .box.variants.expanded .edit-toggle:hover {
+    background: var(--action-2);
+    border-color: var(--action-2);
+  }
+
+  /* card body */
+  .card-body {
+    display: none;
+    padding: 0 12px 12px;
+  }
+  .box.expanded .card-body { display: block; }
+
+  .title-input {
+    width: 100%;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 10px;
+    margin: 0 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .title-input:focus { outline: none; border-color: var(--accent); background: #fff; }
+  .title-input::placeholder { font-weight: 400; color: var(--text-3); }
+
+  textarea {
+    width: 100%;
+    min-height: 130px;
+    resize: vertical;
+    padding: 10px 11px;
+    font-size: 12px;
+    font-family: "SF Mono", Monaco, "Cascadia Code", Consolas, "Microsoft JhengHei", monospace;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    line-height: 1.65;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  textarea:focus { outline: none; border-color: var(--accent); background: #fff; }
+
+  .body-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 8px;
+    gap: 6px;
+  }
+  .count {
+    font-size: 11px;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+  }
+  .btns { display: flex; gap: 2px; }
+  .btns button {
+    padding: 5px 10px;
+    font-size: 11px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-2);
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    transition: all 0.15s;
+  }
+  .btns button:hover { background: var(--bg); color: var(--text); }
+  .btns .del:hover { background: var(--danger-soft); color: var(--danger); }
+
+  /* Empty state */
+  .empty-state {
+    padding: 60px 20px;
+    text-align: center;
+    color: var(--text-3);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+  .empty-state .big {
+    font-size: 36px;
+    margin-bottom: 12px;
+    opacity: 0.4;
+  }
+  .empty-state .sub { margin-top: 4px; font-size: 11px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(8px);
+    background: var(--text);
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    z-index: 999;
+    max-width: 80%;
+    text-align: center;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+    letter-spacing: 0.02em;
+  }
+  .toast.show { opacity: 0.95; transform: translateX(-50%) translateY(0); }
+  .toast.error { background: var(--danger); }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="title-bar">
+      <h1>文字暫存</h1>
+      <div class="actions">
+        <label class="toggle" title="開啟後，按「插入」會自動模擬 Enter 送出">
+          <input type="checkbox" id="auto-submit">
+          <span class="toggle-track"></span>
+          <span class="toggle-label">自動送出</span>
+        </label>
+        <span class="sync-light unbound" id="sync-light" title="尚未設定雲端同步"></span>
+        <button id="btn-bind-file" class="icon-btn" title="設定 GitHub 雲端同步">⚙</button>
+        <button id="btn-export" class="icon-btn" title="匯出備份">⬇</button>
+        <button id="btn-import" class="icon-btn" title="匯入備份">⬆</button>
+      </div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+  </div>
+  <div class="search-bar">
+    <input id="search" class="search-input" type="text" placeholder="搜尋主題或內容">
+    <button id="btn-collapse" class="collapse-btn" title="收合所有展開的框">⌃</button>
+    <button id="btn-add-box" class="add-btn">＋ 新增</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="toast" id="toast"></div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

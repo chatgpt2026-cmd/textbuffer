@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "文字暫存工具",
+  "version": "1.0.0",
+  "description": "多頁籤文字片段管理，側邊欄一鍵插入到網頁輸入框（textarea/input/contenteditable）",
+  "permissions": ["storage", "sidePanel", "activeTab", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_title": "開啟文字暫存工具"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

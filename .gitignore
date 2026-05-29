@@ -1,0 +1,5 @@
+desktop.ini
+*.crswap
+.DS_Store
+Thumbs.db
+node_modules/
